@@ -1,0 +1,947 @@
+site:ibispaint.com "7532613370409743" "Artist Name"
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glitch Graffiti Character — Clickable Hand Weapon</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #08070b;
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Pixelated dark aura backdrop inspired by 1410.png */
+    .pixel-aura-bg {
+      position: fixed;
+      inset: 0;
+      background-color: #09080d;
+      background-image:
+        radial-gradient(circle at 22% 24%, rgba(239, 56, 56, 0.24), transparent 36%),
+        radial-gradient(circle at 78% 22%, rgba(34, 245, 132, 0.22), transparent 38%),
+        radial-gradient(circle at 52% 68%, rgba(236, 72, 153, 0.16), transparent 45%),
+        linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 18px 18px, 18px 18px;
+      image-rendering: pixelated;
+    }
+
+    /* Pixel mosaic edge vignette */
+    .pixel-border-frame {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      box-shadow:
+        inset 0 0 80px rgba(0, 0, 0, 0.85),
+        inset 0 0 18px rgba(250, 204, 21, 0.14);
+      z-index: 5;
+    }
+
+    /* Stage container */
+    #stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      z-index: 10;
+    }
+
+    /* Subtle idle float + recoil/shake on character rig */
+    .character-rig {
+      position: relative;
+      width: min(92vw, 560px);
+      height: min(82vh, 660px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: 50% 60%;
+      transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+
+    .character-rig.recoil-kick {
+      transform: translate(-10px, 4px) rotate(-1.6deg) scale(1.015);
+    }
+
+    .character-rig.screen-shake {
+      animation: rigShake 170ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    @keyframes rigShake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      20% { transform: translate(-6px, -3px) rotate(-1deg); }
+      45% { transform: translate(6px, 3px) rotate(1deg); }
+      70% { transform: translate(-4px, 2px) rotate(-0.6deg); }
+      85% { transform: translate(3px, -1px) rotate(0.4deg); }
+    }
+
+    /* Clickable HTML/SVG Weapon positioned directly inside the character's right hand */
+    .hand-weapon-hitbox {
+      position: absolute;
+      /* Positioned right over the character's extended right hand */
+      right: clamp(18px, 6.5%, 54px);
+      top: clamp(275px, 45%, 340px);
+      width: clamp(148px, 31vw, 210px);
+      height: clamp(86px, 18vw, 122px);
+      z-index: 30;
+      cursor: crosshair;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: 24% 64%;
+      transform: rotate(-18deg);
+      transition: transform 95ms cubic-bezier(0.2, 1.3, 0.3, 1), filter 120ms ease;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.65));
+    }
+
+    .hand-weapon-hitbox:hover {
+      filter:
+        drop-shadow(0 0 12px rgba(250, 204, 21, 0.55))
+        drop-shadow(0 8px 18px rgba(0, 0, 0, 0.72));
+    }
+
+    .hand-weapon-hitbox.is-firing {
+      transform: rotate(-18deg) translateX(-16px) translateY(-4px) scale(0.92);
+    }
+
+    /* Muzzle flash burst at barrel tip */
+    .muzzle-flash {
+      position: absolute;
+      right: -26px;
+      top: 6px;
+      width: 66px;
+      height: 66px;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(0.3) rotate(12deg);
+      transform-origin: 18% 58%;
+      z-index: 35;
+    }
+
+    .muzzle-flash.active {
+      animation: muzzleBurst 140ms ease-out forwards;
+    }
+
+    @keyframes muzzleBurst {
+      0% {
+        opacity: 1;
+        transform: scale(0.45) rotate(6deg);
+      }
+      45% {
+        opacity: 1;
+        transform: scale(1.22) rotate(18deg);
+      }
+      100% {
+        opacity: 0;
+        transform: scale(1.45) rotate(26deg);
+      }
+    }
+
+    /* Projectile & hit spark layer */
+    #fx-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 25;
+      overflow: hidden;
+    }
+
+    .projectile {
+      position: absolute;
+      border-radius: 999px;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+
+    .spark-dot {
+      position: absolute;
+      border-radius: 2px;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+
+    .spark-ring {
+      position: absolute;
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(0.2);
+      animation: ringExpand 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes ringExpand {
+      0% {
+        opacity: 0.95;
+        transform: translate(-50%, -50%) scale(0.2);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(2.1);
+      }
+    }
+
+    /* Glassy HUD panels */
+    .hud-card {
+      background: rgba(15, 14, 23, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    }
+
+    .mode-pill.active {
+      border-color: #facc15;
+      background: rgba(250, 204, 21, 0.16);
+      color: #fef08a;
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.25);
+    }
+
+    .fire-trigger {
+      background: linear-gradient(135deg, #ef4444 0%, #f59e0b 52%, #22c55e 100%);
+      box-shadow:
+        0 6px 0 rgba(15, 14, 23, 0.9),
+        0 0 22px rgba(245, 158, 11, 0.35);
+      transition: transform 90ms ease, filter 120ms ease;
+    }
+
+    .fire-trigger:hover {
+      filter: brightness(1.08);
+    }
+
+    .fire-trigger:active,
+    .fire-trigger.pressed {
+      transform: translateY(4px);
+      box-shadow:
+        0 2px 0 rgba(15, 14, 23, 0.9),
+        0 0 28px rgba(34, 197, 94, 0.45);
+    }
+
+    /* Floating hover badge over the gun */
+    .gun-hover-tag {
+      position: absolute;
+      top: -26px;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(10, 10, 16, 0.88);
+      border: 1px solid rgba(250, 204, 21, 0.65);
+      color: #fde047;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 140ms ease;
+    }
+
+    .hand-weapon-hitbox:hover .gun-hover-tag {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <!-- Pixelated Neon Aura Backdrop -->
+  <div class="pixel-aura-bg" aria-hidden="true"></div>
+  <div class="pixel-border-frame" aria-hidden="true"></div>
+
+  <!-- Projectile & Spark Canvas Layer -->
+  <div id="fx-layer" aria-hidden="true"></div>
+
+  <!-- Top HUD Bar -->
+  <header class="fixed top-3 left-3 right-3 z-40 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="hud-card rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
+      <div class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#4ade80]"></div>
+      <div>
+        <div class="text-xs sm:text-sm font-black tracking-wider uppercase text-amber-300">
+          1410 GLITCH HAND-GUN
+        </div>
+        <div class="text-[11px] text-slate-300">
+          Click the <span class="text-amber-300 font-bold">gun in his hand</span>, press <span class="mono text-emerald-300 font-bold">SPACE</span>, or hit <span class="text-rose-300 font-bold">FIRE</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <div class="hud-card rounded-2xl px-3 py-2 flex items-center gap-3 mono text-xs">
+        <div>
+          <span class="text-slate-400">SHOTS</span>
+          <span id="shot-counter" class="ml-1.5 font-extrabold text-emerald-300">0</span>
+        </div>
+        <div class="h-4 w-px bg-white/15"></div>
+        <div>
+          <span class="text-slate-400">SPARKS</span>
+          <span id="spark-counter" class="ml-1.5 font-extrabold text-amber-300">0</span>
+        </div>
+      </div>
+
+      <button
+        id="sound-toggle-btn"
+        type="button"
+        class="hud-card rounded-2xl px-3 py-2 text-xs font-bold text-slate-200 hover:border-amber-300/60 transition flex items-center gap-1.5 cursor-pointer"
+        aria-pressed="true"
+      >
+        <span id="sound-icon">🔊</span>
+        <span id="sound-label" class="hidden sm:inline">SFX ON</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Center Stage -->
+  <main id="stage">
+    <div id="character-rig" class="character-rig">
+      <!-- Background Graffiti Streaks & Aura Rays (inspired by 1410.png) -->
+      <svg
+        viewBox="0 0 560 660"
+        class="w-full h-full overflow-visible pointer-events-none"
+        aria-hidden="true"
+      >
+        <defs>
+          <!-- Chrome / liquid metallic gradient for bottom drip text -->
+          <linearGradient id="chromeLiquid" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#ffffff" />
+            <stop offset="18%" stop-color="#c4b5fd" />
+            <stop offset="36%" stop-color="#22c55e" />
+            <stop offset="55%" stop-color="#f8fafc" />
+            <stop offset="74%" stop-color="#f43f5e" />
+            <stop offset="90%" stop-color="#fde047" />
+            <stop offset="100%" stop-color="#e2e8f0" />
+          </linearGradient>
+
+          <!-- Neon green aura glow -->
+          <filter id="neonGlowGreen" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="7" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+
+          <!-- Hot red glow -->
+          <filter id="neonGlowRed" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="6" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+
+        <!-- Neon Green & Hot Red Graffiti Rays behind the character -->
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <!-- Left hot red splatter strokes -->
+          <path
+            d="M 82 520 C 35 450, 28 355, 74 285 C 96 250, 72 195, 58 145"
+            stroke="#ef3838"
+            stroke-width="24"
+            opacity="0.88"
+            filter="url(#neonGlowRed)"
+          />
+          <path
+            d="M 118 220 C 85 155, 68 85, 84 24"
+            stroke="#22f584"
+            stroke-width="20"
+            opacity="0.9"
+            filter="url(#neonGlowGreen)"
+          />
+          <path
+            d="M 164 185 C 138 115, 132 58, 152 12"
+            stroke="#22f584"
+            stroke-width="18"
+            opacity="0.85"
+            filter="url(#neonGlowGreen)"
+          />
+
+          <!-- Right neon green & red strokes -->
+          <path
+            d="M 412 175 C 455 125, 495 85, 524 42"
+            stroke="#22f584"
+            stroke-width="20"
+            opacity="0.9"
+            filter="url(#neonGlowGreen)"
+          />
+          <path
+            d="M 442 260 C 492 225, 532 195, 552 162"
+            stroke="#ef3838"
+            stroke-width="18"
+            opacity="0.82"
+          />
+
+          <!-- Bottom neon green & red graffiti drips -->
+          <path
+            d="M 122 540 C 102 588, 114 626, 132 652"
+            stroke="#22f584"
+            stroke-width="20"
+            filter="url(#neonGlowGreen)"
+          />
+          <path
+            d="M 218 565 C 210 605, 214 635, 218 656"
+            stroke="#22f584"
+            stroke-width="18"
+            filter="url(#neonGlowGreen)"
+          />
+          <path
+            d="M 312 565 C 316 605, 314 635, 310 656"
+            stroke="#22f584"
+            stroke-width="18"
+            filter="url(#neonGlowGreen)"
+          />
+          <path
+            d="M 405 552 C 425 595, 438 628, 446 654"
+            stroke="#ef3838"
+            stroke-width="18"
+          />
+        </g>
+
+        <!-- Character Silhouette & Sketchy Golden-Yellow + Charcoal Graffiti Lines -->
+        <g stroke-linejoin="round" stroke-linecap="round">
+          <!-- Hood / Cap Crown Fill (Neon Lime Green) -->
+          <path
+            d="M 205 152 C 215 88, 285 62, 348 86 C 392 104, 412 146, 396 184 L 352 178 L 236 182 Z"
+            fill="#4ade52"
+          />
+
+          <!-- Face & Torso Base Fill (Cool Silver-Grey) -->
+          <path
+            d="M 192 225 C 186 285, 198 355, 224 405 L 354 398 C 378 352, 388 286, 376 226 L 315 178 L 242 184 Z"
+            fill="#b8bcc2"
+          />
+
+          <!-- Sharp Triangle Eyes with Hot Red Pupils -->
+          <polygon points="222,235 268,246 244,292" fill="#dc2626" />
+          <polygon points="316,246 364,234 338,290" fill="#dc2626" />
+
+          <!-- Nose / Snout Accent -->
+          <polygon points="274,284 306,284 290,312" fill="#9ca3af" />
+
+          <!-- Golden-Yellow Outer Graffiti Outline -->
+          <g fill="none" stroke="#eab308" stroke-width="18" opacity="0.95">
+            <path d="M 204 152 C 214 84, 288 58, 352 84 C 398 104, 418 152, 396 196 C 424 228, 426 286, 394 336" />
+            <path d="M 202 156 C 174 196, 172 262, 196 326 C 208 362, 206 395, 184 422" />
+            <polygon points="220,234 270,246 244,296" />
+            <polygon points="314,246 366,232 338,294" />
+            <!-- Right hand & raised finger outline -->
+            <path d="M 366 362 C 398 358, 424 372, 434 394 L 444 332 C 448 318, 464 322, 462 338 L 452 406 C 466 416, 468 442, 452 454 L 385 458" />
+          </g>
+
+          <!-- Inner Charcoal Sketchy Ink Lines -->
+          <g fill="none" stroke="#4a4643" stroke-width="8.5">
+            <path d="M 204 152 C 214 84, 288 58, 352 84 C 398 104, 418 152, 396 196 C 424 228, 426 286, 394 336" />
+            <path d="M 202 156 C 174 196, 172 262, 196 326 C 208 362, 206 395, 184 422" />
+            <path d="M 234 146 C 276 134, 326 136, 368 152" />
+            <polygon points="222,235 268,246 244,292" />
+            <polygon points="316,246 364,234 338,290" />
+            <polygon points="274,284 306,284 290,312" />
+            <!-- Hand & raised finger ink -->
+            <path d="M 366 362 C 398 358, 424 372, 434 394 L 444 332 C 448 318, 464 322, 462 338 L 452 406 C 466 416, 468 442, 452 454 L 385 458" />
+          </g>
+
+          <!-- Liquid Chrome / Wildstyle Drip Slashes across lower front -->
+          <g stroke="#eab308" stroke-width="11" fill="url(#chromeLiquid)">
+            <path d="M 142 528 C 148 470, 166 420, 186 392 C 194 435, 180 492, 166 535 Z" />
+            <path d="M 184 538 C 194 468, 214 405, 234 376 C 238 430, 222 496, 206 544 Z" />
+            <path d="M 226 542 C 238 468, 258 402, 278 374 C 282 432, 266 498, 248 546 Z" />
+            <path d="M 268 538 C 282 466, 302 404, 322 378 C 324 434, 308 496, 290 542 Z" />
+            <path d="M 308 532 C 322 468, 340 416, 358 392 C 358 442, 342 495, 326 536 Z" />
+          </g>
+        </g>
+      </svg>
+
+      <!-- CLICKABLE HTML/SVG WEAPON (GUN) HELD RIGHT IN HIS HAND -->
+      <button
+        id="hand-weapon"
+        type="button"
+        class="hand-weapon-hitbox"
+        aria-label="Fire weapon in character hand"
+        title="Click to fire weapon!"
+      >
+        <span class="gun-hover-tag">Click Gun to Fire</span>
+
+        <!-- Muzzle Flash Burst SVG -->
+        <svg
+          id="muzzle-flash"
+          class="muzzle-flash"
+          viewBox="0 0 80 80"
+          aria-hidden="true"
+        >
+          <polygon
+            id="muzzle-poly"
+            points="12,42 36,30 32,8 50,28 74,16 58,40 78,54 52,54 60,74 38,56 18,68 26,48"
+            fill="#fde047"
+            stroke="#ef4444"
+            stroke-width="3"
+          />
+          <circle cx="26" cy="42" r="9" fill="#ffffff" />
+        </svg>
+
+        <!-- Stylized Graffiti/Chrome/Neon HTML-Embedded SVG Hand Weapon -->
+        <svg
+          id="weapon-svg"
+          viewBox="0 0 220 120"
+          class="w-full h-full overflow-visible"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="gunBodyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop id="gun-grad-1" offset="0%" stop-color="#facc15" />
+              <stop id="gun-grad-2" offset="50%" stop-color="#22c55e" />
+              <stop id="gun-grad-3" offset="100%" stop-color="#ef4444" />
+            </linearGradient>
+            <linearGradient id="gunBarrelGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#f8fafc" />
+              <stop offset="45%" stop-color="#94a3b8" />
+              <stop offset="100%" stop-color="#1e293b" />
+            </linearGradient>
+          </defs>
+
+          <!-- Grip held inside hand -->
+          <path
+            d="M 48 64 L 34 106 L 62 110 L 78 68 Z"
+            fill="#1e293b"
+            stroke="#facc15"
+            stroke-width="4"
+            stroke-linejoin="round"
+          />
+
+          <!-- Trigger guard & trigger -->
+          <path
+            d="M 76 64 Q 82 88 106 84 L 112 64"
+            fill="none"
+            stroke="#facc15"
+            stroke-width="4"
+            stroke-linecap="round"
+          />
+          <path
+            d="M 90 64 L 94 78"
+            stroke="#ef4444"
+            stroke-width="4.5"
+            stroke-linecap="round"
+          />
+
+          <!-- Main Receiver Body -->
+          <path
+            d="M 42 36 L 158 34 L 166 52 L 146 66 L 44 66 Z"
+            fill="url(#gunBodyGrad)"
+            stroke="#0f172a"
+            stroke-width="4.5"
+            stroke-linejoin="round"
+          />
+
+          <!-- Top Neon Sight / Rail -->
+          <rect
+            x="64"
+            y="24"
+            width="76"
+            height="10"
+            rx="3"
+            fill="#0f172a"
+            stroke="#4ade80"
+            stroke-width="2.5"
+          />
+
+          <!-- Extended Barrel & Glowing Muzzle -->
+          <rect
+            x="154"
+            y="38"
+            width="44"
+            height="18"
+            rx="3"
+            fill="url(#gunBarrelGrad)"
+            stroke="#0f172a"
+            stroke-width="3.5"
+          />
+          <rect
+            id="barrel-core"
+            x="194"
+            y="40"
+            width="10"
+            height="14"
+            rx="2"
+            fill="#4ade80"
+          />
+
+          <!-- Graffiti accent stripe -->
+          <path
+            d="M 56 50 L 144 48"
+            stroke="#ffffff"
+            stroke-width="3"
+            stroke-dasharray="8 5"
+            opacity="0.85"
+          />
+        </svg>
+      </button>
+    </div>
+  </main>
+
+  <!-- Bottom Control Dock: Weapon Modes + Big FIRE Trigger -->
+  <footer class="fixed bottom-3 left-3 right-3 z-40 flex flex-col sm:flex-row items-center justify-between gap-2.5 pointer-events-none">
+    <!-- Weapon Mode Switcher -->
+    <div class="hud-card rounded-2xl p-1.5 flex items-center gap-1.5 pointer-events-auto">
+      <button
+        type="button"
+        data-mode="blaster"
+        class="mode-pill active px-3 py-2 rounded-xl text-xs font-extrabold tracking-wide border border-white/10 text-slate-200 transition cursor-pointer"
+      >
+        ⚡ Neon Blaster
+      </button>
+      <button
+        type="button"
+        data-mode="railgun"
+        class="mode-pill px-3 py-2 rounded-xl text-xs font-extrabold tracking-wide border border-white/10 text-slate-200 transition cursor-pointer"
+      >
+        🪩 Chrome Rail
+      </button>
+      <button
+        type="button"
+        data-mode="scatter"
+        class="mode-pill px-3 py-2 rounded-xl text-xs font-extrabold tracking-wide border border-white/10 text-slate-200 transition cursor-pointer"
+      >
+        💥 Glitch Scatter
+      </button>
+    </div>
+
+    <!-- Primary FIRE Button -->
+    <button
+      id="fire-btn"
+      type="button"
+      class="fire-trigger pointer-events-auto px-7 py-3 rounded-2xl text-sm sm:text-base font-black tracking-widest uppercase text-slate-950 cursor-pointer"
+    >
+      FIRE WEAPON
+    </button>
+  </footer>
+
+  <script>
+    (function () {
+      const WEAPON_MODES = {
+        blaster: {
+          label: 'Neon Blaster',
+          colors: ['#22f584', '#fde047', '#4ade80'],
+          grad: ['#22c55e', '#facc15', '#4ade80'],
+          pellets: 1,
+          speed: 920,
+          size: [26, 8],
+          pitch: 560
+        },
+        railgun: {
+          label: 'Chrome Rail',
+          colors: ['#f8fafc', '#38bdf8', '#facc15'],
+          grad: ['#e2e8f0', '#38bdf8', '#facc15'],
+          pellets: 1,
+          speed: 1380,
+          size: [46, 6],
+          pitch: 840
+        },
+        scatter: {
+          label: 'Glitch Scatter',
+          colors: ['#ef4444', '#22f584', '#fde047', '#ec4899'],
+          grad: ['#ef4444', '#facc15', '#22c55e'],
+          pellets: 5,
+          speed: 780,
+          size: [18, 7],
+          pitch: 320
+        }
+      };
+
+      let currentMode = 'blaster';
+      let shotCount = 0;
+      let sparkCount = 0;
+      let soundEnabled = true;
+      let audioCtx = null;
+
+      const stage = document.getElementById('stage');
+      const rig = document.getElementById('character-rig');
+      const weaponBtn = document.getElementById('hand-weapon');
+      const fireBtn = document.getElementById('fire-btn');
+      const muzzleFlash = document.getElementById('muzzle-flash');
+      const muzzlePoly = document.getElementById('muzzle-poly');
+      const barrelCore = document.getElementById('barrel-core');
+      const grad1 = document.getElementById('gun-grad-1');
+      const grad2 = document.getElementById('gun-grad-2');
+      const grad3 = document.getElementById('gun-grad-3');
+      const fxLayer = document.getElementById('fx-layer');
+      const shotCounterEl = document.getElementById('shot-counter');
+      const sparkCounterEl = document.getElementById('spark-counter');
+      const soundBtn = document.getElementById('sound-toggle-btn');
+      const soundIcon = document.getElementById('sound-icon');
+      const soundLabel = document.getElementById('sound-label');
+
+      function ensureAudio() {
+        if (!soundEnabled) return null;
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playShotSound(mode) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        const cfg = WEAPON_MODES[mode] || WEAPON_MODES.blaster;
+        osc.type = mode === 'railgun' ? 'sawtooth' : mode === 'scatter' ? 'square' : 'triangle';
+        osc.frequency.setValueAtTime(cfg.pitch, now);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.13);
+
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      }
+
+      function setWeaponMode(mode) {
+        if (!WEAPON_MODES[mode]) return;
+        currentMode = mode;
+        const cfg = WEAPON_MODES[mode];
+
+        grad1.setAttribute('stop-color', cfg.grad[0]);
+        grad2.setAttribute('stop-color', cfg.grad[1]);
+        grad3.setAttribute('stop-color', cfg.grad[2]);
+        barrelCore.setAttribute('fill', cfg.colors[0]);
+        muzzlePoly.setAttribute('fill', cfg.colors[1] || '#fde047');
+
+        document.querySelectorAll('.mode-pill').forEach((pill) => {
+          pill.classList.toggle('active', pill.dataset.mode === mode);
+        });
+      }
+
+      function spawnHitSparks(x, y, color, count = 10) {
+        const ring = document.createElement('div');
+        ring.className = 'spark-ring';
+        ring.style.left = `${x}px`;
+        ring.style.top = `${y}px`;
+        ring.style.width = '36px';
+        ring.style.height = '36px';
+        ring.style.border = `3px solid ${color}`;
+        fxLayer.appendChild(ring);
+        setTimeout(() => ring.remove(), 340);
+
+        for (let i = 0; i < count; i++) {
+          const dot = document.createElement('div');
+          dot.className = 'spark-dot';
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+          const dist = 26 + Math.random() * 58;
+          const dx = Math.cos(angle) * dist;
+          const dy = Math.sin(angle) * dist;
+          const sz = 4 + Math.random() * 5;
+
+          dot.style.left = `${x}px`;
+          dot.style.top = `${y}px`;
+          dot.style.width = `${sz}px`;
+          dot.style.height = `${sz}px`;
+          dot.style.background = i % 2 === 0 ? color : '#fde047';
+          dot.style.boxShadow = `0 0 8px ${color}`;
+          fxLayer.appendChild(dot);
+
+          sparkCount += 1;
+          sparkCounterEl.textContent = String(sparkCount);
+
+          const start = performance.now();
+          const dur = 240 + Math.random() * 140;
+
+          function stepSpark(now) {
+            const t = Math.min(1, (now - start) / dur);
+            const ease = 1 - Math.pow(1 - t, 3);
+            dot.style.transform = `translate(${dx * ease}px, ${dy * ease + t * t * 18}px) scale(${1 - t * 0.7})`;
+            dot.style.opacity = String(1 - t);
+            if (t < 1) {
+              requestAnimationFrame(stepSpark);
+            } else {
+              dot.remove();
+            }
+          }
+          requestAnimationFrame(stepSpark);
+        }
+      }
+
+      function launchProjectile(startX, startY, angleRad, cfg, color) {
+        const proj = document.createElement('div');
+        proj.className = 'projectile';
+        proj.style.left = `${startX}px`;
+        proj.style.top = `${startY}px`;
+        proj.style.width = `${cfg.size[0]}px`;
+        proj.style.height = `${cfg.size[1]}px`;
+        proj.style.background = `linear-gradient(90deg, transparent, ${color}, #ffffff)`;
+        proj.style.boxShadow = `0 0 14px ${color}`;
+        proj.style.transformOrigin = 'left center';
+
+        const deg = (angleRad * 180) / Math.PI;
+        proj.style.transform = `translate(-50%, -50%) rotate(${deg}deg)`;
+        fxLayer.appendChild(proj);
+
+        const vx = Math.cos(angleRad) * cfg.speed;
+        const vy = Math.sin(angleRad) * cfg.speed;
+        const maxDist = Math.max(window.innerWidth, window.innerHeight) * 0.85;
+        const start = performance.now();
+
+        function stepProj(now) {
+          const elapsedSec = (now - start) / 1000;
+          const dx = vx * elapsedSec;
+          const dy = vy * elapsedSec;
+          const traveled = Math.hypot(dx, dy);
+
+          proj.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${deg}deg)`;
+
+          if (traveled >= maxDist) {
+            const hitX = Math.max(24, Math.min(window.innerWidth - 24, startX + dx));
+            const hitY = Math.max(24, Math.min(window.innerHeight - 24, startY + dy));
+            proj.remove();
+            spawnHitSparks(hitX, hitY, color, currentMode === 'scatter' ? 7 : 12);
+            return;
+          }
+          requestAnimationFrame(stepProj);
+        }
+        requestAnimationFrame(stepProj);
+      }
+
+      function fireWeapon(targetPoint) {
+        const cfg = WEAPON_MODES[currentMode] || WEAPON_MODES.blaster;
+        shotCount += 1;
+        shotCounterEl.textContent = String(shotCount);
+
+        // Recoil kick & muzzle flash
+        weaponBtn.classList.remove('is-firing');
+        rig.classList.remove('recoil-kick', 'screen-shake');
+        muzzleFlash.classList.remove('active');
+        void weaponBtn.offsetWidth;
+
+        weaponBtn.classList.add('is-firing');
+        rig.classList.add('recoil-kick', 'screen-shake');
+        muzzleFlash.classList.add('active');
+
+        setTimeout(() => {
+          weaponBtn.classList.remove('is-firing');
+          rig.classList.remove('recoil-kick');
+        }, 125);
+
+        setTimeout(() => {
+          rig.classList.remove('screen-shake');
+          muzzleFlash.classList.remove('active');
+        }, 180);
+
+        playShotSound(currentMode);
+
+        // Compute barrel tip screen position
+        const rect = weaponBtn.getBoundingClientRect();
+        const originX = rect.right - 10;
+        const originY = rect.top + rect.height * 0.44;
+
+        let baseAngle = -0.32;
+        if (targetPoint && typeof targetPoint.x === 'number' && typeof targetPoint.y === 'number') {
+          baseAngle = Math.atan2(targetPoint.y - originY, targetPoint.x - originX);
+        }
+
+        const count = cfg.pellets;
+        for (let i = 0; i < count; i++) {
+          const spread =
+            count === 1
+              ? (Math.random() - 0.5) * 0.04
+              : ((i / (count - 1)) - 0.5) * 0.34;
+          const color = cfg.colors[i % cfg.colors.length];
+          launchProjectile(originX, originY, baseAngle + spread, cfg, color);
+        }
+      }
+
+      // Direct click/tap on the weapon held in the character's hand
+      weaponBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        fireWeapon({ x: e.clientX, y: e.clientY });
+      });
+
+      // FIRE button in dock
+      fireBtn.addEventListener('pointerdown', () => fireBtn.classList.add('pressed'));
+      fireBtn.addEventListener('pointerup', () => fireBtn.classList.remove('pressed'));
+      fireBtn.addEventListener('pointerleave', () => fireBtn.classList.remove('pressed'));
+      fireBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const rect = weaponBtn.getBoundingClientRect();
+        fireWeapon({ x: rect.right + 260, y: rect.top - 90 });
+      });
+
+      // Clicking open stage aims toward pointer
+      stage.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        fireWeapon({ x: e.clientX, y: e.clientY });
+      });
+
+      // Mode pills
+      document.querySelectorAll('.mode-pill').forEach((pill) => {
+        pill.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setWeaponMode(pill.dataset.mode);
+        });
+      });
+
+      // Keyboard shortcuts: Space to fire, 1/2/3 to switch weapon modes
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          fireBtn.classList.add('pressed');
+          fireWeapon();
+        } else if (e.key === '1') {
+          setWeaponMode('blaster');
+        } else if (e.key === '2') {
+          setWeaponMode('railgun');
+        } else if (e.key === '3') {
+          setWeaponMode('scatter');
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') {
+          fireBtn.classList.remove('pressed');
+        }
+      });
+
+      // Sound toggle
+      soundBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        soundEnabled = !soundEnabled;
+        soundBtn.setAttribute('aria-pressed', String(soundEnabled));
+        soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+        soundLabel.textContent = soundEnabled ? 'SFX ON' : 'SFX OFF';
+      });
+    })();
+  </script>
+</body>
+</html>
+```
